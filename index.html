@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>西文闖關遊戲</title>
+<style>
+:root{
+  --bg:#eaf6fb; --bg2:#fff7e6; --card:#ffffff; --card2:#fffdf7; --ink:#22304a; --muted:#5b6b84;
+  --line:#d7e6ee; --orange:#ff8a2a; --orange-d:#e96f12; --teal:#0ea5a0; --teal-d:#07837f;
+  --red:#ef476f; --gold:#f4b942; --green:#35b779; --shadow:0 4px 0 rgba(34,48,74,.14);
+  --r-lg:20px; --r-md:14px; --r-sm:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#131c2e; --bg2:#1a2438; --card:#1f2c44; --card2:#243350; --ink:#eef4ff; --muted:#a9bcd6; --line:#33465f; --shadow:0 4px 0 rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);color:var(--ink);font-family:"PingFang TC","PingFang SC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;line-height:1.55;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;min-height:44px}
+.wrap{max-width:1020px;margin:0 auto;padding:14px 14px 56px}
+/* HUD */
+.hud{position:sticky;top:10px;z-index:30;background:var(--card);border:2px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:10px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.avatar{width:52px;height:52px;flex:0 0 auto;border-radius:50%;background:#ffe3c2;border:2px solid #ffb066;display:grid;place-items:center;overflow:hidden}
+.hud-main{flex:1 1 220px;min-width:180px}
+.hud-row{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;font-weight:800}
+.bar{height:12px;background:#e3ebf2;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+@media(prefers-color-scheme:dark){.bar{background:#0f1726}}
+.bar>i{display:block;height:100%;border-radius:99px;transition:width .45s ease}
+.hp-fill{background:linear-gradient(90deg,#ff5d7a,#ef476f)}
+.xp-fill{background:linear-gradient(90deg,#ffc94d,#f4a91f)}
+.hud-stats{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--card2);border:1.5px solid var(--line);border-radius:99px;padding:7px 11px;font-size:.86rem;font-weight:800;display:inline-flex;gap:6px;align-items:center;min-height:36px}
+.icon-btn{border:2px solid var(--line);background:var(--card2);border-radius:12px;padding:8px 12px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.08)}
+/* Views */
+.view{display:none}.view.active{display:block;animation:pop .28s ease}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.hero{margin-top:16px;background:var(--card);border:2px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:20px;display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;overflow:hidden}
+.hero h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.15;margin:.1em 0 .35em;letter-spacing:.01em}
+.hero p{color:var(--muted);margin:.3em 0}
+.tag{display:inline-block;background:#e6f7f5;color:#067a76;border:1.5px solid #9fe0db;padding:4px 10px;border-radius:99px;font-size:.8rem;font-weight:900}
+@media(prefers-color-scheme:dark){.tag{background:#123a3a;color:#7fe3dc;border-color:#1f5c58}}
+.btn{border:none;border-radius:14px;padding:11px 18px;font-weight:900;box-shadow:0 4px 0 rgba(0,0,0,.18);transition:transform .08s, filter .15s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.btn-primary{background:var(--orange);color:#fff}.btn-primary:hover{filter:brightness(1.05)}
+.btn-teal{background:var(--teal);color:#fff}
+.btn-ghost{background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:0 3px 0 rgba(0,0,0,.08)}
+.btn-gold{background:var(--gold);color:#4a2f00}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.section{margin-top:26px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.section-head h2{font-size:1.35rem;margin:0}
+.section-head p{margin:0;color:var(--muted);font-size:.92rem}
+/* Daily cards */
+.daily-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.daily-item{display:flex;flex-direction:column;gap:8px}
+.daily-item .flip{flex:1}
+@media(max-width:820px){.daily-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.hero{grid-template-columns:1fr;text-align:center}.hero .mascot{margin:0 auto}}
+.flip{perspective:800px;min-height:178px;cursor:pointer;background:none;border:none;padding:0;text-align:inherit}
+.flip-inner{position:relative;width:100%;height:100%;min-height:178px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.7,.3,1.2)}
+.flip.flipped .flip-inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;padding:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:2px solid var(--line)}
+.face.front{background:var(--card);box-shadow:var(--shadow)}
+.face.back{background:#173a4d;color:#fff;transform:rotateY(180deg);border-color:#173a4d;align-items:flex-start;text-align:left}
+.face .lvl{font-size:.72rem;font-weight:900;letter-spacing:.08em;padding:3px 8px;border-radius:99px;background:#ffe8cf;color:#9a4b00}
+.face .word{font-size:1.45rem;font-weight:900;margin:8px 0 2px}
+.face .pos{color:var(--muted);font-size:.85rem}
+.face.back .zh{font-size:1.15rem;font-weight:900}
+.face.back .ex{font-size:.88rem;margin-top:8px;color:#cfeef2}
+.face.back .exzh{font-size:.82rem;color:#9fc6cf}
+.learned-badge{margin-top:8px;font-size:.78rem;font-weight:900;color:var(--teal-d)}
+/* Scenarios */
+.scen-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:860px){.scen-grid{grid-template-columns:1fr}}
+.scen{background:var(--card);border:2px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.scen-banner{height:118px;display:grid;place-items:center;position:relative}
+.scen-body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.scen-body h3{margin:0;font-size:1.18rem}
+.scen-body p{margin:0;color:var(--muted);font-size:.93rem;flex:1}
+.dots{display:flex;gap:6px;align-items:center;font-size:.82rem;font-weight:800;color:var(--muted)}
+.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#e8eef4;border:2px solid var(--line);font-size:.75rem;color:var(--ink)}
+@media(prefers-color-scheme:dark){.dot{background:#2a3a56}}
+.dot.done{background:var(--green);color:#fff;border-color:var(--green)}
+.dot.boss{background:#ffe1e9;border-color:#ff9db6;color:#a1123a}
+.dot.boss.done{background:var(--red);color:#fff;border-color:var(--red)}
+/* Escuela + weapons */
+.two-col{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+@media(max-width:860px){.two-col{grid-template-columns:1fr}}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:18px}
+.panel h3{margin:.1em 0 .4em;font-size:1.15rem}
+.panel p{color:var(--muted);margin:.3em 0 .8em;font-size:.94rem}
+.weapon-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(max-width:480px){.weapon-grid{grid-template-columns:1fr}}
+.weapon{border:2px solid var(--line);border-radius:16px;padding:12px;background:var(--card2);display:flex;gap:10px;align-items:center}
+.weapon.locked{opacity:.55;filter:grayscale(.7)}
+.weapon .wic{font-size:1.7rem;width:46px;height:46px;flex:0 0 auto;display:grid;place-items:center;background:#fff3d9;border-radius:12px;border:1.5px solid #f2d492}
+.weapon b{display:block}
+.weapon small{color:var(--muted)}
+.weapon .equip{margin-left:auto;flex:0 0 auto}
+.rarity{font-size:.7rem;font-weight:900;padding:2px 7px;border-radius:99px}
+.r-com{background:#e2ecff;color:#2456a6}.r-rare{background:#ffe3f0;color:#a1124e}.r-epic{background:#fff0bf;color:#8a5a00}
+/* Battle */
+.battle-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.stage-badge{background:var(--ink);color:var(--bg);padding:7px 13px;border-radius:99px;font-weight:900;font-size:.88rem}
+@media(prefers-color-scheme:dark){.stage-badge{background:#eef4ff;color:#16213a}}
+.arena{margin-top:12px;background:linear-gradient(180deg,#bfe8ff 0%,#e8f9ee 62%,#cdeecb 62.2%,#aedea4 100%);border:2px solid #9fd3e8;border-radius:24px;min-height:290px;position:relative;overflow:hidden;padding:18px}
+@media(prefers-color-scheme:dark){.arena{background:linear-gradient(180deg,#1d3355 0%,#24404a 62%,#2c4a34 62.2%,#223d29 100%);border-color:#33506b}}
+.cloud{position:absolute;background:rgba(255,255,255,.85);border-radius:99px;height:26px}
+.enemy-wrap{position:absolute;right:5%;top:26px;text-align:center;width:190px}
+.hero-wrap{position:absolute;left:5%;bottom:18px;text-align:center;width:150px}
+.fighter{transition:transform .18s}
+.fighter.hit{animation:shake .35s}
+.fighter.attack{animation:lunge .35s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-8px) rotate(-3deg)}75%{transform:translateX(8px) rotate(3deg)}}
+@keyframes lunge{0%{transform:none}40%{transform:translateX(26px) scale(1.06)}100%{transform:none}}
+.nameplate{background:rgba(255,255,255,.94);color:#22304a;border-radius:12px;padding:7px 10px;font-weight:900;font-size:.86rem;box-shadow:0 3px 0 rgba(0,0,0,.12);margin-bottom:8px}
+.nameplate .bar{margin-top:5px;height:10px}
+.dmg-float{position:absolute;font-weight:900;font-size:1.5rem;color:#ef476f;text-shadow:0 2px 0 #fff;animation:floatUp 0.9s forwards;pointer-events:none;z-index:5}
+@keyframes floatUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-52px)}}
+.qcard{margin-top:14px;background:var(--card);border:2px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:18px}
+.qmeta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.qtype{font-size:.76rem;font-weight:900;padding:4px 9px;border-radius:99px;background:#e6f7f5;color:#067a76}
+@media(prefers-color-scheme:dark){.qtype{background:#123a3a;color:#7fe3dc}}
+.qtext{font-size:1.22rem;font-weight:800;line-height:1.5;margin:.2em 0 .7em}
+.qtext .blank{color:var(--orange-d);border-bottom:3px dotted var(--orange);padding:0 .35em}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.opts{grid-template-columns:1fr}}
+.opt{border:2px solid var(--line);background:var(--card2);border-radius:14px;padding:13px 14px;text-align:left;font-weight:700;font-size:1.02rem;min-height:52px}
+.opt:hover{border-color:var(--orange)}
+.opt.correct{background:#e3f8ec;border-color:var(--green);color:#0c5c33}
+.opt.wrong{background:#ffe7ee;border-color:var(--red);color:#8f1030}
+.opt:disabled{cursor:default;opacity:.92}
+.feedback{margin-top:12px;border-radius:14px;padding:12px 14px;font-size:.95rem;display:none}
+.feedback.show{display:block}
+.feedback.ok{background:#e3f8ec;color:#0c5c33;border:1.5px solid #8fe0b2}
+.feedback.no{background:#ffe7ee;color:#8f1030;border:1.5px solid #ffb3c6}
+@media(prefers-color-scheme:dark){.feedback.ok{background:#123626;color:#9df0c0}.feedback.no{background:#3d1622;color:#ffb9cb}}
+.battle-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.log{margin-top:12px;background:var(--card2);border:1.5px dashed var(--line);border-radius:14px;padding:10px 14px;font-size:.88rem;color:var(--muted);max-height:110px;overflow:auto}
+.log div+div{margin-top:3px}
+/* Quiz */
+.quiz-progress{display:flex;gap:6px;margin:12px 0}
+.quiz-progress i{flex:1;height:10px;border-radius:99px;background:#e3ebf2;border:1px solid var(--line)}
+@media(prefers-color-scheme:dark){.quiz-progress i{background:#0f1726}}
+.quiz-progress i.done{background:var(--teal)}
+.quiz-progress i.bad{background:var(--red)}
+/* Modal */
+.modal{position:fixed;inset:0;background:rgba(18,26,43,.55);display:none;place-items:center;z-index:60;padding:16px}
+.modal.show{display:grid}
+.modal-box{background:var(--card);border-radius:24px;max-width:440px;width:100%;padding:26px;text-align:center;border:2px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.3);animation:pop .3s ease}
+.modal-box h2{margin:.2em 0}
+.reward-icon{font-size:3.4rem;line-height:1}
+.stars{font-size:1.5rem;letter-spacing:.2em;color:var(--gold)}
+.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:760px){.howto{grid-template-columns:1fr}}
+.howto .step{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:15px;box-shadow:var(--shadow)}
+.howto .step b{display:block;margin-bottom:4px}
+.howto .step span{color:var(--muted);font-size:.92rem}
+footer{margin-top:34px;text-align:center;color:var(--muted);font-size:.84rem}
+.mascot{width:150px;height:150px}
+.float-anim{animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HUD -->
+  <div class="hud" role="region" aria-label="玩家狀態">
+    <div class="avatar" aria-hidden="true">
+      <svg width="46" height="46" viewBox="0 0 100 100"><circle cx="50" cy="54" r="38" fill="#ff9a3c"/><path d="M50 16c-2-8 4-13 11-14 1 7-3 13-11 14z" fill="#3aa655"/><ellipse cx="38" cy="50" rx="4.5" ry="6" fill="#263238"/><ellipse cx="62" cy="50" rx="4.5" ry="6" fill="#263238"/><ellipse cx="29" cy="63" rx="7" ry="4.5" fill="#ffb3a0" opacity=".85"/><ellipse cx="71" cy="63" rx="7" ry="4.5" fill="#ffb3a0" opacity=".85"/><path d="M42 66q8 6 16 0" stroke="#263238" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>
+    </div>
+    <div class="hud-main">
+      <div class="hud-row"><span>🍊 小橘子勇者 · <span id="hudLevel">Lv.1</span></span><span id="hudHpText">HP 100/100</span></div>
+      <div class="bar" aria-hidden="true"><i class="hp-fill" id="hudHp" style="width:100%"></i></div>
+      <div class="hud-row" style="margin-top:6px"><span style="color:var(--muted)">經驗值</span><span id="hudXpText">0 XP</span></div>
+      <div class="bar" aria-hidden="true"><i class="xp-fill" id="hudXp" style="width:0%"></i></div>
+    </div>
+    <div class="hud-stats">
+      <span class="chip">🪙 <span id="hudGold">30</span></span>
+      <span class="chip">🧪 藥水 ×<span id="hudPotion">2</span></span>
+      <span class="chip">⚔️ <span id="hudWeapon">木劍</span></span>
+      <button class="icon-btn" id="musicBtn" aria-pressed="false">🎵 音樂：關</button>
+    </div>
+  </div>
+
+  <!-- ============ HOME VIEW ============ -->
+  <section class="view active" id="view-home">
+    <div class="hero">
+      <div class="mascot float-anim" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="150" height="150">
+          <ellipse cx="100" cy="178" rx="52" ry="10" fill="rgba(34,48,74,.14)"/>
+          <path d="M100 30c-3-13 6-21 18-23 2 12-5 21-18 23z" fill="#3aa655"/>
+          <rect x="96" y="26" width="8" height="14" rx="4" fill="#8a5a2b"/>
+          <circle cx="100" cy="108" r="66" fill="#ff9a3c"/>
+          <circle cx="100" cy="108" r="66" fill="none" stroke="#e96f12" stroke-width="4"/>
+          <ellipse cx="76" cy="98" rx="7" ry="10" fill="#263238"/><ellipse cx="124" cy="98" rx="7" ry="10" fill="#263238"/>
+          <circle cx="79" cy="94" r="2.4" fill="#fff"/><circle cx="127" cy="94" r="2.4" fill="#fff"/>
+          <ellipse cx="60" cy="118" rx="11" ry="7" fill="#ffb3a0" opacity=".9"/><ellipse cx="140" cy="118" rx="11" ry="7" fill="#ffb3a0" opacity=".9"/>
+          <path d="M86 122q14 10 28 0" stroke="#263238" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="32" cy="118" rx="10" ry="14" fill="#ff9a3c" transform="rotate(24 32 118)"/>
+          <g transform="rotate(18 168 96)"><rect x="162" y="52" width="9" height="52" rx="4" fill="#b07a3f"/><path d="M166 104l-9 22h18z" fill="#c9d4dd"/><rect x="156" y="46" width="21" height="10" rx="5" fill="#f4b942"/></g>
+          <ellipse cx="168" cy="118" rx="10" ry="14" fill="#ff9a3c" transform="rotate(-24 168 118)"/>
+          <ellipse cx="76" cy="180" rx="13" ry="7" fill="#e96f12"/><ellipse cx="124" cy="180" rx="13" ry="7" fill="#e96f12"/>
+        </svg>
+      </div>
+      <div>
+        <span class="tag">RPG 闖關 × 西班牙文 A1–B1</span>
+        <h1>拿起單字劍，<br>打敗文法怪獸！</h1>
+        <p>選一個劇本開始冒險：每一關都要用西班牙文答題來攻擊。答對造成傷害、答錯會被怪獸反擊。通關拿金幣與經驗，挑戰每一章最後的大 Boss！</p>
+        <p style="font-size:.9rem">🎧 背景音樂與音效都是用程式即時合成的原創旋律；角色、怪獸、數值與題目也全部原創，沒有使用任何外部素材。</p>
+      </div>
+    </div>
+
+    <!-- Daily cards -->
+    <div class="section" id="dailySection">
+      <div class="section-head">
+        <h2>🃏 今日單字卡</h2>
+        <p><span id="todayLabel"></span> · 每天 5 張不一樣，點卡片翻面看例句</p>
+      </div>
+      <div class="daily-grid" id="dailyGrid"></div>
+      <p style="color:var(--muted);font-size:.88rem;margin-top:10px">把卡片翻過來、唸出例句，再按卡片下方的「我學會了」可以 +5 XP。今天已學：<b id="dailyCount">0 / 5</b></p>
+    </div>
+
+    <!-- Scenarios -->
+    <div class="section">
+      <div class="section-head">
+        <h2>🗺️ 選擇劇本</h2>
+        <p>每個劇本 4 關：第 1–3 關練功，第 4 關是 Boss 戰</p>
+      </div>
+      <div class="scen-grid" id="scenGrid"></div>
+    </div>
+
+    <!-- Escuela + weapons -->
+    <div class="section">
+      <div class="two-col">
+        <div class="panel">
+          <span class="tag">ESCUELA · 學校測驗</span>
+          <h3>🏫 進入 Escuela 測驗拿武器</h3>
+          <p>5 題學校情境測驗（教室單字、上課用語、時間表）。答對 3 題以上就能打開武器寶箱，隨機獲得一把新武器；全對還加送 1 瓶藥水！武器攻擊力越高，打怪越痛。</p>
+          <button class="btn btn-teal" id="startEscuelaBtn">開始 Escuela 測驗 →</button>
+          <p style="margin-top:10px;font-size:.86rem">已挑戰 <b id="escuelaTimes">0</b> 次 · 最佳成績 <b id="escuelaBest">—</b></p>
+        </div>
+        <div class="panel">
+          <h3>🎒 我的武器庫</h3>
+          <p>點「裝備」換上攻擊力最強的武器，再去闖關。</p>
+          <div class="weapon-grid" id="weaponGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- How to -->
+    <div class="section">
+      <div class="section-head"><h2>📜 玩法說明</h2></div>
+      <div class="howto">
+        <div class="step"><b>1️⃣ 選劇本、走關卡</b><span>依序挑戰每一關，通關後解鎖下一關。血量會保留，記得用金幣買藥水或在戰鬥中喝藥水補血。</span></div>
+        <div class="step"><b>2️⃣ 答題就是攻擊</b><span>題目涵蓋單字、文法與生活對話（A1→B1 漸進）。連對有 Combo 加成傷害，答錯怪獸會反擊你。</span></div>
+        <div class="step"><b>3️⃣ 升級變強</b><span>經驗值滿了就升級：最大 HP +20 並回滿血。打敗 Boss 還有大量金幣，可以在關卡間買藥水（🪙15／瓶）。</span></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-gold" id="buyPotionBtn">🧪 用 15 金幣買藥水</button>
+        <button class="btn btn-ghost" id="restBtn">🏕️ 休息回血（扣 10 金幣，回到滿血）</button>
+      </div>
+    </div>
+
+    <footer>全部內容原創：題目、單字例句、角色美術（SVG 手繪）、音樂（Web Audio 合成）與程式皆為本頁原創 · 進度只保存在這次遊玩中，重新整理會重新開始</footer>
+  </section>
+
+  <!-- ============ BATTLE VIEW ============ -->
+  <section class="view" id="view-battle">
+    <div class="battle-top">
+      <span class="stage-badge" id="stageBadge">劇本 · 第 1 關</span>
+      <span class="chip">🔥 Combo ×<span id="comboText">0</span></span>
+      <button class="btn btn-ghost" id="fleeBtn">🏃 逃回地圖</button>
+    </div>
+    <div class="arena" id="arena">
+      <div class="cloud" style="left:12%;top:18px;width:90px"></div>
+      <div class="cloud" style="left:52%;top:36px;width:64px"></div>
+      <div class="enemy-wrap">
+        <div class="nameplate"><span id="enemyName">史萊姆</span><div class="bar"><i class="hp-fill" id="enemyHpBar" style="width:100%"></i></div><span id="enemyHpText" style="font-size:.78rem">HP 30/30</span></div>
+        <div class="fighter" id="enemySprite"></div>
+      </div>
+      <div class="hero-wrap">
+        <div class="fighter" id="heroSprite">
+          <svg viewBox="0 0 200 200" width="118" height="118"><circle cx="100" cy="102" r="60" fill="#ff9a3c"/><path d="M100 42c-3-11 5-18 15-20 2 10-4 18-15 20z" fill="#3aa655"/><ellipse cx="78" cy="94" rx="6" ry="9" fill="#263238"/><ellipse cx="122" cy="94" rx="6" ry="9" fill="#263238"/><ellipse cx="63" cy="112" rx="10" ry="6" fill="#ffb3a0" opacity=".9"/><ellipse cx="137" cy="112" rx="10" ry="6" fill="#ffb3a0" opacity=".9"/><path d="M88 116q12 9 24 0" stroke="#263238" stroke-width="5" fill="none" stroke-linecap="round"/><g transform="rotate(18 164 92)"><rect x="158" y="52" width="8" height="46" rx="4" fill="#b07a3f"/><path d="M162 98l-8 20h16z" fill="#c9d4dd"/></g></svg>
+        </div>
+        <div class="nameplate">🍊 小橘子勇者<div class="bar"><i class="hp-fill" id="playerHpBar" style="width:100%"></i></div><span id="playerHpText" style="font-size:.78rem">HP 100/100</span></div>
+      </div>
+    </div>
+
+    <div class="qcard" id="qcard">
+      <div class="qmeta"><span class="qtype" id="qType">單字</span><span class="qtype" style="background:#fff0bf;color:#8a5a00" id="qLevel">A1</span><span style="color:var(--muted);font-size:.88rem" id="qHint"></span></div>
+      <p class="qtext" id="qText"></p>
+      <div class="opts" id="qOpts"></div>
+      <div class="feedback" id="qFeedback"></div>
+      <div class="battle-actions">
+        <button class="btn btn-gold" id="potionBtn">🧪 喝藥水 +30 HP（剩 <span id="potionCount">2</span>）</button>
+        <button class="btn btn-primary" id="nextQBtn" style="display:none">下一題 →</button>
+      </div>
+      <div class="log" id="battleLog" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ ESCUELA VIEW ============ -->
+  <section class="view" id="view-escuela">
+    <div class="battle-top">
+      <span class="stage-badge">🏫 Escuela 測驗</span>
+      <button class="btn btn-ghost" id="escuelaBackBtn">← 回主畫面</button>
+    </div>
+    <div class="qcard">
+      <div class="quiz-progress" id="escuelaProgress"></div>
+      <div class="qmeta"><span class="qtype">ESCUELA</span><span style="color:var(--muted);font-size:.88rem" id="escuelaCount">第 1 / 5 題</span></div>
+      <p class="qtext" id="escuelaQ"></p>
+      <div class="opts" id="escuelaOpts"></div>
+      <div class="feedback" id="escuelaFeedback"></div>
+      <div class="battle-actions">
+        <button class="btn btn-teal" id="escuelaNextBtn" style="display:none">下一題 →</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="reward-icon" id="modalIcon">🏆</div>
+    <div class="stars" id="modalStars"></div>
+    <h2 id="modalTitle">過關！</h2>
+    <p id="modalText" style="color:var(--muted)"></p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+      <button class="btn btn-primary" id="modalPrimary">繼續冒險</button>
+      <button class="btn btn-ghost" id="modalSecondary">回主畫面</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= 原創資料：單字庫（A1–B1） ================= */
+const WORDS=[
+ {es:"la mochila",zh:"書包",pos:"名詞 · 陰性",lv:"A1",ex:"Llevo los libros en la mochila.",exzh:"我把書放在書包裡。"},
+ {es:"temprano",zh:"早（地）",pos:"副詞",lv:"A1",ex:"Hoy me levanto temprano.",exzh:"我今天很早起床。"},
+ {es:"la tarea",zh:"作業；任務",pos:"名詞 · 陰性",lv:"A1",ex:"La tarea de hoy es corta.",exzh:"今天的作業很短。"},
+ {es:"despacio",zh:"慢慢地",pos:"副詞",lv:"A1",ex:"Habla despacio, por favor.",exzh:"請慢慢說。"},
+ {es:"el recreo",zh:"下課休息時間",pos:"名詞 · 陽性",lv:"A1",ex:"En el recreo juego con Ana.",exzh:"下課時我跟 Ana 一起玩。"},
+ {es:"la pizarra",zh:"黑板／白板",pos:"名詞 · 陰性",lv:"A1",ex:"La profesora escribe en la pizarra.",exzh:"老師在黑板上寫字。"},
+ {es:"el cuaderno",zh:"筆記本",pos:"名詞 · 陽性",lv:"A1",ex:"Abro mi cuaderno nuevo.",exzh:"我打開我的新筆記本。"},
+ {es:"aprender",zh:"學習",pos:"動詞",lv:"A1",ex:"Quiero aprender español.",exzh:"我想學西班牙文。"},
+ {es:"la asignatura",zh:"科目",pos:"名詞 · 陰性",lv:"A2",ex:"Mi asignatura favorita es historia.",exzh:"我最喜歡的科目是歷史。"},
+ {es:"el horario",zh:"課表；時刻表",pos:"名詞 · 陽性",lv:"A2",ex:"Mira el horario del tren.",exzh:"看一下火車時刻表。"},
+ {es:"aprobar",zh:"通過（考試）",pos:"動詞",lv:"A2",ex:"Espero aprobar el examen.",exzh:"我希望通過考試。"},
+ {es:"suspender",zh:"不及格；使落榜",pos:"動詞",lv:"A2",ex:"No quiero suspender matemáticas.",exzh:"我不想數學不及格。"},
+ {es:"la beca",zh:"獎學金",pos:"名詞 · 陰性",lv:"B1",ex:"Ha ganado una beca para estudiar fuera.",exzh:"她拿到去國外讀書的獎學金。"},
+ {es:"el esfuerzo",zh:"努力",pos:"名詞 · 陽性",lv:"B1",ex:"Con esfuerzo, todo es posible.",exzh:"只要努力，一切都有可能。"},
+ {es:"sin embargo",zh:"然而；不過",pos:"連接詞",lv:"B1",ex:"Es difícil; sin embargo, lo intento.",exzh:"這很難；不過，我還是試試看。"},
+ {es:"aunque",zh:"雖然",pos:"連接詞",lv:"B1",ex:"Aunque llueve, salimos.",exzh:"雖然下雨，我們還是出門。"},
+ {es:"el equipaje",zh:"行李",pos:"名詞 · 陽性",lv:"A2",ex:"Mi equipaje pesa mucho.",exzh:"我的行李很重。"},
+ {es:"el billete",zh:"票（車票）",pos:"名詞 · 陽性",lv:"A1",ex:"Compro un billete de tren.",exzh:"我買一張火車票。"},
+ {es:"la esquina",zh:"（街道）轉角",pos:"名詞 · 陰性",lv:"A1",ex:"La farmacia está en la esquina.",exzh:"藥局在轉角。"},
+ {es:"cruzar",zh:"穿越；過（馬路）",pos:"動詞",lv:"A1",ex:"Cruza la calle con cuidado.",exzh:"小心過馬路。"},
+ {es:"el mercado",zh:"市場",pos:"名詞 · 陽性",lv:"A1",ex:"En el mercado hay fruta fresca.",exzh:"市場裡有新鮮水果。"},
+ {es:"caro",zh:"貴的",pos:"形容詞",lv:"A1",ex:"Este reloj es muy caro.",exzh:"這支手錶很貴。"},
+ {es:"barato",zh:"便宜的",pos:"形容詞",lv:"A1",ex:"Busco un hotel barato.",exzh:"我在找便宜的旅館。"},
+ {es:"la cuenta",zh:"帳單；帳戶",pos:"名詞 · 陰性",lv:"A2",ex:"La cuenta, por favor.",exzh:"請給我帳單。"},
+ {es:"quedar",zh:"約好見面；剩下",pos:"動詞",lv:"A2",ex:"Quedamos a las seis en la plaza.",exzh:"我們約六點在廣場見。"},
+ {es:"tardar",zh:"花費（時間）",pos:"動詞",lv:"A2",ex:"El autobús tarda diez minutos.",exzh:"公車要花十分鐘。"},
+ {es:"el barrio",zh:"社區；街區",pos:"名詞 · 陽性",lv:"A2",ex:"Mi barrio es muy tranquilo.",exzh:"我的社區很安靜。"},
+ {es:"la mudanza",zh:"搬家",pos:"名詞 · 陰性",lv:"B1",ex:"La mudanza es este sábado.",exzh:"搬家在這個星期六。"},
+ {es:"alquilar",zh:"租",pos:"動詞",lv:"A2",ex:"Queremos alquilar un piso.",exzh:"我們想租一間公寓。"},
+ {es:"el sueldo",zh:"薪水",pos:"名詞 · 陽性",lv:"B1",ex:"Su sueldo sube en enero.",exzh:"他的薪水一月會調漲。"},
+ {es:"ahorrar",zh:"存錢；節省",pos:"動詞",lv:"A2",ex:"Ahorro para viajar a España.",exzh:"我存錢要去西班牙旅行。"},
+ {es:"la entrevista",zh:"面試；訪談",pos:"名詞 · 陰性",lv:"B1",ex:"Mañana tengo una entrevista de trabajo.",exzh:"我明天有一場工作面試。"},
+ {es:"el currículum",zh:"履歷",pos:"名詞 · 陽性",lv:"B1",ex:"Envía tu currículum por correo.",exzh:"把你的履歷用郵件寄出。"},
+ {es:"la reunión",zh:"會議",pos:"名詞 · 陰性",lv:"A2",ex:"La reunión empieza a las nueve.",exzh:"會議九點開始。"},
+ {es:"el jefe",zh:"老闆；主管",pos:"名詞 · 陽性",lv:"A1",ex:"Mi jefe es muy amable.",exzh:"我的老闆很親切。"},
+ {es:"la salud",zh:"健康",pos:"名詞 · 陰性",lv:"A1",ex:"La salud es lo primero.",exzh:"健康最重要。"},
+ {es:"la fiebre",zh:"發燒",pos:"名詞 · 陰性",lv:"A1",ex:"Tengo fiebre y tos.",exzh:"我發燒又咳嗽。"},
+ {es:"doler",zh:"疼痛（duelo/dueles…）",pos:"動詞",lv:"A2",ex:"Me duele la cabeza.",exzh:"我頭痛。"},
+ {es:"la receta",zh:"處方；食譜",pos:"名詞 · 陰性",lv:"A2",ex:"El médico me da una receta.",exzh:"醫生開給我一張處方。"},
+ {es:"mejorar",zh:"改善；變好",pos:"動詞",lv:"B1",ex:"Quiero mejorar mi pronunciación.",exzh:"我想改善我的發音。"},
+ {es:"el consejo",zh:"建議",pos:"名詞 · 陽性",lv:"B1",ex:"Gracias por tu consejo.",exzh:"謝謝你的建議。"},
+ {es:"atreverse",zh:"敢於（做某事）",pos:"反身動詞",lv:"B1",ex:"No me atrevo a hablar en público.",exzh:"我不敢在公開場合說話。"},
+ {es:"la confianza",zh:"信任；信心",pos:"名詞 · 陰性",lv:"B1",ex:"Tengo confianza en ti.",exzh:"我對你有信心。"},
+ {es:"el paisaje",zh:"風景",pos:"名詞 · 陽性",lv:"A2",ex:"El paisaje de la montaña es precioso.",exzh:"山上的風景好美。"},
+ {es:"la ola",zh:"海浪",pos:"名詞 · 陰性",lv:"A2",ex:"Las olas son muy grandes hoy.",exzh:"今天浪很大。"},
+ {es:"el bosque",zh:"森林",pos:"名詞 · 陽性",lv:"A2",ex:"Caminamos por el bosque.",exzh:"我們在森林裡散步。"},
+ {es:"la tormenta",zh:"暴風雨",pos:"名詞 · 陰性",lv:"B1",ex:"La tormenta llega esta noche.",exzh:"暴風雨今晚會到。"},
+ {es:"el amanecer",zh:"日出；黎明",pos:"名詞 · 陽性",lv:"B1",ex:"Vimos el amanecer en la playa.",exzh:"我們在海邊看日出。"},
+ {es:"desarrollar",zh:"發展；開發",pos:"動詞",lv:"B1",ex:"La ciudad se desarrolla rápido.",exzh:"這座城市發展得很快。"},
+ {es:"el medio ambiente",zh:"環境",pos:"名詞 · 陽性",lv:"B1",ex:"Hay que cuidar el medio ambiente.",exzh:"我們必須保護環境。"},
+ {es:"la costumbre",zh:"習慣；習俗",pos:"名詞 · 陰性",lv:"B1",ex:"Es una costumbre de mi pueblo.",exzh:"這是我家鄉的習俗。"},
+ {es:"echar de menos",zh:"想念",pos:"片語",lv:"B1",ex:"Echo de menos a mi familia.",exzh:"我想念我的家人。"},
+ {es:"la despedida",zh:"告別",pos:"名詞 · 陰性",lv:"B1",ex:"La despedida fue muy emotiva.",exzh:"那場告別非常感人。"},
+ {es:"el anfitrión",zh:"主人（招待者）",pos:"名詞 · 陽性",lv:"B1",ex:"El anfitrión nos recibe con una sonrisa.",exzh:"主人微笑著迎接我們。"},
+ {es:"sabroso",zh:"美味的",pos:"形容詞",lv:"A2",ex:"Este plato está muy sabroso.",exzh:"這道菜很好吃。"},
+ {es:"el ingrediente",zh:"食材；成分",pos:"名詞 · 陽性",lv:"A2",ex:"Solo faltan dos ingredientes.",exzh:"只差兩樣食材。"},
+ {es:"hervir",zh:"煮沸",pos:"動詞",lv:"B1",ex:"Primero hay que hervir el agua.",exzh:"先要把水煮沸。"},
+ {es:"la sobremesa",zh:"飯後聊天時間",pos:"名詞 · 陰性",lv:"B1",ex:"La sobremesa duró dos horas.",exzh:"飯後聊天聊了兩個小時。"},
+ {es:"el mantel",zh:"桌巾",pos:"名詞 · 陽性",lv:"A2",ex:"Pon el mantel blanco en la mesa.",exzh:"把白色桌巾鋪在桌上。"},
+ {es:"probar",zh:"品嚐；試穿；嘗試",pos:"動詞",lv:"A2",ex:"¿Puedo probar este plato?",exzh:"我可以試吃這道菜嗎？"}
+];
+
+/* ================= 原創武器 ================= */
+const WEAPONS=[
+ {id:"wood", name:"木劍 Espada de Madera", icon:"🗡️", atk:8, rarity:"común", rlabel:"普通", how:"初始武器"},
+ {id:"pencil", name:"星光鉛筆 Lápiz Estelar", icon:"✏️", atk:14, rarity:"común", rlabel:"普通", how:"Escuela 寶箱"},
+ {id:"book", name:"單字魔典 Libro de Palabras", icon:"📖", atk:20, rarity:"raro", rlabel:"稀有", how:"Escuela 寶箱"},
+ {id:"ruler", name:"文法尺 Regla Gramatical", icon:"📏", atk:26, rarity:"raro", rlabel:"稀有", how:"Escuela 寶箱"},
+ {id:"wand", name:"對話魔杖 Varita de Diálogos", icon:"🪄", atk:34, rarity:"épico", rlabel:"史詩", how:"Escuela 寶箱"},
+ {id:"crown", name:"B1 王冠劍 Espada Corona", icon:"👑", atk:44, rarity:"épico", rlabel:"史詩", how:"Escuela 寶箱（全對更容易出現）"}
+];
+const CHEST_POOL=["pencil","book","ruler","wand","crown"];
+
+/* ================= 原創怪獸（SVG） ================= */
+function slimeSVG(color,eye){return '<svg viewBox="0 0 200 170" width="150" height="128"><ellipse cx="100" cy="152" rx="62" ry="10" fill="rgba(34,48,74,.16)"/><path d="M28 148c0-52 30-96 72-96s72 44 72 96z" fill="'+color+'"/><ellipse cx="76" cy="96" rx="8" ry="12" fill="#263238"/><ellipse cx="124" cy="96" rx="8" ry="12" fill="#263238"/><circle cx="79" cy="91" r="3" fill="#fff"/><circle cx="127" cy="91" r="3" fill="#fff"/><ellipse cx="58" cy="114" rx="11" ry="6" fill="#ffb3a0" opacity=".85"/><ellipse cx="142" cy="114" rx="11" ry="6" fill="#ffb3a0" opacity=".85"/>'+(eye==='angry'?'<path d="M66 78l18 8M134 78l-18 8" stroke="#263238" stroke-width="5" stroke-linecap="round"/><path d="M84 126q16-9 32 0" stroke="#263238" stroke-width="5" fill="none" stroke-linecap="round"/>':'<path d="M86 120q14 10 28 0" stroke="#263238" stroke-width="5" fill="none" stroke-linecap="round"/>')+'<circle cx="62" cy="66" r="9" fill="rgba(255,255,255,.45)"/></svg>';}
+function owlSVG(){return '<svg viewBox="0 0 200 180" width="148" height="134"><ellipse cx="100" cy="164" rx="54" ry="9" fill="rgba(34,48,74,.16)"/><ellipse cx="100" cy="98" rx="62" ry="66" fill="#7c5cbf"/><ellipse cx="100" cy="112" rx="40" ry="44" fill="#e9defc"/><circle cx="78" cy="82" r="17" fill="#fff"/><circle cx="122" cy="82" r="17" fill="#fff"/><circle cx="78" cy="84" r="8" fill="#263238"/><circle cx="122" cy="84" r="8" fill="#263238"/><path d="M92 98h16l-8 10z" fill="#f4b942"/><path d="M44 66l-16-20 26 4M156 66l16-20-26 4" fill="#6446a6"/><rect x="66" y="18" width="68" height="14" rx="7" fill="#3a3f4a"/><rect x="92" y="4" width="16" height="16" rx="4" fill="#3a3f4a"/></svg>';}
+function robotSVG(){return '<svg viewBox="0 0 200 180" width="148" height="134"><ellipse cx="100" cy="166" rx="54" ry="9" fill="rgba(34,48,74,.16)"/><rect x="42" y="52" width="116" height="100" rx="24" fill="#5b8def"/><rect x="60" y="72" width="80" height="46" rx="12" fill="#dff1ff"/><circle cx="84" cy="95" r="8" fill="#263238"/><circle cx="116" cy="95" r="8" fill="#263238"/><path d="M86 132h28" stroke="#dff1ff" stroke-width="6" stroke-linecap="round"/><rect x="94" y="22" width="12" height="22" rx="6" fill="#8aa3bd"/><circle cx="100" cy="18" r="9" fill="#ef476f"/><rect x="22" y="84" width="20" height="42" rx="10" fill="#4a76c9"/><rect x="158" y="84" width="20" height="42" rx="10" fill="#4a76c9"/></svg>';}
+function dragonSVG(){return '<svg viewBox="0 0 220 190" width="172" height="148"><ellipse cx="110" cy="172" rx="66" ry="10" fill="rgba(34,48,74,.18)"/><path d="M40 84C14 62 10 30 34 16c8 20 24 28 38 30z" fill="#c22545"/><path d="M180 84c26-22 30-54 6-68-8 20-24 28-38 30z" fill="#c22545"/><ellipse cx="110" cy="112" rx="58" ry="58" fill="#ef476f"/><ellipse cx="110" cy="128" rx="36" ry="38" fill="#ffd9e2"/><circle cx="86" cy="94" r="9" fill="#263238"/><circle cx="134" cy="94" r="9" fill="#263238"/><circle cx="89" cy="90" r="3" fill="#fff"/><circle cx="137" cy="90" r="3" fill="#fff"/><path d="M70 66l-12-16M150 66l12-16" stroke="#f4b942" stroke-width="8" stroke-linecap="round"/><path d="M92 122q18 12 36 0" stroke="#263238" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M104 128l6 12 6-12" fill="#fff"/><ellipse cx="66" cy="112" rx="10" ry="6" fill="#ffb3a0"/><ellipse cx="154" cy="112" rx="10" ry="6" fill="#ffb3a0"/></svg>';}
+const MONSTER_ART={slime:slimeSVG,owl:owlSVG,robot:robotSVG,dragon:dragonSVG};
+
+/* ================= 原創題庫 ================= */
+function Q(type,lv,q,opts,ans,explain){return {type:type,lv:lv,q:q,opts:opts,ans:ans,explain:explain};}
+const QUESTIONS={
+A1:[
+ Q("單字","A1","「書包」的西班牙文是？",["la mochila","la pizarra","la cuenta","el recreo"],0,"la mochila 是書包；la pizarra 是黑板，el recreo 是下課時間。"),
+ Q("文法","A1","Yo ___ estudiante de español.",["soy","es","eres","somos"],0,"主詞 yo 用 ser 的第一人稱單數 soy。"),
+ Q("單字","A1","哪一個是「早餐」？",["el desayuno","la cena","el almuerzo","la merienda"],0,"el desayuno＝早餐；la cena＝晚餐。"),
+ Q("對話","A1","有人問你 «¿Cómo te llamas?»，你回答：",["Me llamo hong.","Tengo diez años.","Estoy bien.","Es lunes."],0,"¿Cómo te llamas? 是問名字，用 Me llamo… 回答。"),
+ Q("文法","A1","Nosotros ___ en Taipéi.",["vivimos","vive","vivo","viven"],0,"vivir 的 nosotros 形式是 vivimos。"),
+ Q("單字","A1","「紅色」是？",["rojo","verde","azul","negro"],0,"rojo＝紅色，verde＝綠色，azul＝藍色。"),
+ Q("文法","A1","Ella ___ dos hermanos.",["tiene","tengo","tienes","tenemos"],0,"tener 第三人稱單數是 tiene（e→ie 變化）。"),
+ Q("對話","A1","在商店想問價錢，你說：",["¿Cuánto cuesta?","¿Qué hora es?","¿Dónde está?","¿Cómo estás?"],0,"¿Cuánto cuesta?＝多少錢？"),
+ Q("單字","A1","數字 «quince» 是？",["15","5","50","25"],0,"quince＝15；cinco＝5，cincuenta＝50。"),
+ Q("文法","A1","Los libros ___ interesantes.",["son","es","está","están"],1-1,"描述本質、複數主詞用 son。正確答案是 son。"),
+ Q("單字","A1","「星期三」是？",["miércoles","lunes","viernes","domingo"],0,"lunes 一、miércoles 三、viernes 五、domingo 日。"),
+ Q("對話","A1","早上見到老師，你說：",["Buenos días","Buenas noches","Hasta luego","De nada"],0,"早上打招呼用 Buenos días。")
+],
+A2:[
+ Q("文法","A2","Ayer yo ___ al mercado con mi madre.",["fui","voy","iba a ir mañana","iré"],0,"ayer（昨天）用過去式 fui（ir 的 preterito 不規則）。"),
+ Q("單字","A2","「帳單」的西班牙文是？",["la cuenta","la beca","el sueldo","el mantel"],0,"在餐廳說 La cuenta, por favor. 就是請給我帳單。"),
+ Q("文法","A2","Este libro es ___ que ese.",["más interesante","muy interesante","interesante más","tan interesante"],0,"比較級：más + 形容詞 + que。"),
+ Q("對話","A2","在飯店櫃檯你想訂一間雙人房：",["Quisiera una habitación doble.","Quisiera la cuenta.","Quisiera un café.","Quisiera un billete."],0,"habitación doble＝雙人房；quisiera 是禮貌的「我想要」。"),
+ Q("文法","A2","Cuando era niño, ___ en el campo.",["vivía","viví ayer","vivo","viviré"],0,"描述過去習慣／背景用未完成過去式 vivía。"),
+ Q("單字","A2","「頭痛」可以說：",["Me duele la cabeza.","Tengo la cabeza.","Soy la cabeza.","Estoy cabeza."],0,"doler 用法：Me duele + 身體部位。"),
+ Q("文法","A2","¿Ya ___ la tarea? — Sí, ya la terminé.",["has hecho","haces mañana","harás","haciendo"],0,"¿Ya has hecho…? 現在完成式問「已經做了嗎」。"),
+ Q("對話","A2","朋友說 «¡Que tengas un buen viaje!» 你回答：",["¡Gracias, igualmente!","De nada, es mío.","Son las tres.","Cuesta diez euros."],0,"收到祝福回 ¡Gracias! 最自然。"),
+ Q("單字","A2","「存錢」是？",["ahorrar","alquilar","cruzar","hervir"],0,"ahorrar＝存錢／節省；alquilar＝租。"),
+ Q("文法","A2","Te llamo cuando ___ a casa.",["llegue","llegar ayer","llegado","llegas siempre"],0,"cuando + 未來事件，主句是未來／命令時從句用虛擬式 llegue（B1 橋接題）。"),
+ Q("單字","A2","「風景」是？",["el paisaje","el barrio","el bosque solo","la ola grande"],0,"el paisaje＝風景；el barrio＝社區。"),
+ Q("文法","A2","Esta mañana ___ a las siete y desayuné.",["me levanté","me levanto mañana","levantando","me levantaré"],0,"今早已完成的動作，用反身動詞過去式 me levanté。")
+],
+B1:[
+ Q("文法","B1","Es importante que tú ___ cada día.",["estudies","estudias","estudiar ayer","estudiado"],0,"Es importante que… 後面要用虛擬式 estudies。"),
+ Q("連接詞","B1","Es difícil; ___, lo voy a intentar.",["sin embargo","por eso nunca","encima ayer","o sea jamás"],0,"sin embargo＝然而，表示轉折。"),
+ Q("文法","B1","Si tuviera dinero, ___ por España.",["viajaría","viajo ayer","viajé hoy","viajando"],0,"Si + 虛擬未完成式，結果句用條件式 viajaría。"),
+ Q("單字","B1","「想念家人」可以說：",["Echo de menos a mi familia.","Tengo de menos familia.","Soy de menos.","Hago menos familia."],0,"echar de menos 是固定片語「想念」。"),
+ Q("文法","B1","Busco un piso que ___ cerca del centro.",["esté","está siempre","estaba ayer solo","estar"],0,"不確定／尚未找到的先行詞，關係子句用虛擬式 esté。"),
+ Q("對話","B1","面試時主管問你的優點，你回答最合適的是：",["Aprendo rápido y trabajo bien en equipo.","Tengo once años.","La cuenta, por favor.","Me duele la cabeza."],0,"面試要談能力與團隊合作，這句最得體。"),
+ Q("文法","B1","Me alegro de que ___ aprobado el examen.",["hayas","has ayer","habías mañana","haber"],0,"Me alegro de que + 虛擬完成式 hayas aprobado。"),
+ Q("單字","B1","「獎學金」是？",["la beca","la cuenta","el sueldo fijo","la receta"],0,"la beca＝獎學金；el sueldo＝薪水。"),
+ Q("文法","B1","Cuando era joven, ___ mucho deporte, pero ahora no.",["hacía","hice una vez ayer","haré mañana","haciendo"],0,"過去反覆習慣用未完成過去式 hacía。"),
+ Q("連接詞","B1","___ llueve, vamos a salir igual.",["Aunque","Porque ayer","Para que nunca","Según"],0,"Aunque＝雖然，帶出讓步。"),
+ Q("文法","B1","El profesor nos pidió que ___ en silencio.",["trabajáramos","trabajamos hoy","trabajar ayer","trabajado"],0,"pedir que + 虛擬未完成式 trabajáramos。"),
+ Q("單字","B1","「飯後聊天時間」這個西班牙特色詞是：",["la sobremesa","la siesta solo","el desayuno","la esquina"],0,"la sobremesa 是吃完飯留在桌邊聊天的時間。")
+]};
+/* 修正一題 ans（保險） */
+QUESTIONS.A1[9].ans=0;
+
+/* Escuela 題庫（原創） */
+const ESCUELA_Q=[
+ Q("學校單字","A1","在教室裡，老師寫字用的「黑板」是？",["la pizarra","la mochila","la beca","el recreo"],0,"la pizarra＝黑板。例句：La profesora escribe en la pizarra."),
+ Q("學校單字","A1","「筆記本」的西班牙文是？",["el cuaderno","el horario","el billete","el mantel"],0,"el cuaderno＝筆記本。"),
+ Q("上課用語","A1","老師說 «Abrid los libros» 是叫大家：",["打開書","關上門","交作業","安靜坐下"],0,"Abrid los libros＝把書打開（vosotros 命令式）。"),
+ Q("學校單字","A2","「課表／時刻表」是？",["el horario","el esfuerzo","el paisaje","el sueldo"],0,"el horario 可以指課表，也可指時刻表。"),
+ Q("學校用語","A2","想跟老師說「我有問題」，你說：",["Tengo una pregunta.","Tengo una cuenta.","Tengo fiebre alta.","Tengo un billete."],0,"Tengo una pregunta＝我有一個問題。"),
+ Q("學校單字","A2","「通過考試」的動詞是？",["aprobar","suspender siempre","alquilar","cruzar"],0,"aprobar＝通過；suspender＝不及格，剛好相反。"),
+ Q("上課用語","B1","「請再說一次，慢一點」最禮貌的說法：",["¿Puede repetir más despacio, por favor?","Repite ahora mismo.","Habla tú solo.","No entiendo nada nunca."],0,"¿Puede repetir más despacio, por favor? 禮貌又清楚。"),
+ Q("學校單字","B1","大學生申請的「獎學金」是？",["la beca","la sobremesa","la tormenta","la despedida"],0,"la beca＝獎學金。")
+];
+
+/* ================= 劇本 ================= */
+const SCENARIOS=[
+ {id:"reino", title:"第一章 · 單字王國", es:"El Reino de las Palabras", lv:"A1", color:"#ffd9a8", emoji:"🏰",
+  desc:"和平的單字王國被「遺忘霧」包圍了！陪小橘子勇者穿過村莊、圖書塔與霧之森林，把最基礎的 A1 單字一個一個找回来。",
+  stages:[
+   {name:"村莊史萊姆", es:"Slime del Pueblo", art:"slime", color:"#7ed957", hp:30, xp:20, gold:15},
+   {name:"圖書貓頭鷹", es:"Búho de la Biblioteca", art:"owl", hp:45, xp:30, gold:22},
+   {name:"數字機器人", es:"Robot de Números", art:"robot", hp:60, xp:40, gold:30},
+   {name:"BOSS · 遺忘霧龍", es:"Dragón de la Niebla", art:"dragon", hp:110, xp:90, gold:80, boss:true}
+  ], pool:"A1"},
+ {id:"ciudad", title:"第二章 · 迷路的城市", es:"La Ciudad Perdida", lv:"A2", color:"#bfe3ff", emoji:"🌆",
+  desc:"你在一座說西班牙文的大城市醒來：要問路、買票、在餐廳點餐，還要在飯店 check-in。A2 生活任務連環登場，走錯一步就會被怪獸追上！",
+  stages:[
+   {name:"市場史萊姆", es:"Slime del Mercado", art:"slime", color:"#ffb84d", hp:55, xp:35, gold:25},
+   {name:"車站貓頭鷹", es:"Búho de la Estación", art:"owl", hp:75, xp:45, gold:35},
+   {name:"飯店機器人", es:"Robot del Hotel", art:"robot", hp:95, xp:55, gold:45},
+   {name:"BOSS · 迷宮巨龍", es:"Dragón del Laberinto", art:"dragon", hp:160, xp:130, gold:120, boss:true}
+  ], pool:"A2"},
+ {id:"viaje", title:"第三章 · 勇者的遠行", es:"El Viaje del Héroe", lv:"B1", color:"#ffd3e2", emoji:"🚂",
+  desc:"為了參加 DELE B1 大會考，你踏上遠行：面試、搬家、談夢想，還要用虛擬式與條件式說服每一位守關者。這是屬於 B1 勇者的最終試煉。",
+  stages:[
+   {name:"面試史萊姆", es:"Slime de la Entrevista", art:"slime", color:"#c39bff", hp:85, xp:55, gold:40},
+   {name:"夢想貓頭鷹", es:"Búho de los Sueños", art:"owl", hp:110, xp:70, gold:55},
+   {name:"虛擬式機器人", es:"Robot del Subjuntivo", art:"robot", hp:135, xp:85, gold:70},
+   {name:"BOSS · 考試巨龍", es:"Dragón del Examen Final", art:"dragon", hp:220, xp:200, gold:200, boss:true}
+  ], pool:"B1"}
+];
+
+/* ================= 遊戲狀態（僅本次遊玩） ================= */
+const S={
+ hp:100, maxHp:100, xp:0, level:1, gold:30, potions:2,
+ weapon:"wood", owned:["wood"],
+ cleared:{}, // scenId -> cleared stage count
+ escuelaTimes:0, escuelaBest:null,
+ dailyLearned:{},
+ battle:null, escuela:null
+};
+function weaponOf(id){return WEAPONS.find(w=>w.id===id);}
+function xpNeed(){return S.level*60;}
+
+/* ================= 音樂與音效（Web Audio 原創合成） ================= */
+let audioCtx=null, musicTimer=null, musicOn=false, noteIdx=0;
+const MELODY=[262,294,330,392,330,294,262,294, 330,392,440,392,330,294,262,0, 262,294,330,392,523,392,330,294, 262,330,294,247,262,0,0,0];
+const BASS=[131,98,110,98, 131,98,110,98, 131,98,110,98, 131,110,98,131];
+function ensureAudio(){ if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume(); }
+function beep(freq,dur,type,vol,when){
+ if(!audioCtx) return; const t=audioCtx.currentTime+(when||0);
+ const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+ o.type=type||"square"; o.frequency.value=freq;
+ g.gain.setValueAtTime(vol||0.05,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function sfx(name){
+ ensureAudio(); if(!audioCtx) return;
+ if(name==="hit"){ beep(520,0.08,"square",0.06); beep(180,0.12,"sawtooth",0.05,0.03); }
+ if(name==="hurt"){ beep(140,0.18,"sawtooth",0.07); beep(90,0.2,"sawtooth",0.06,0.05); }
+ if(name==="good"){ beep(660,0.09,"sine",0.06); beep(880,0.12,"sine",0.06,0.08); }
+ if(name==="bad"){ beep(220,0.15,"triangle",0.07); beep(160,0.2,"triangle",0.07,0.1); }
+ if(name==="win"){ [523,659,784,1047].forEach((f,i)=>beep(f,0.16,"triangle",0.07,i*0.11)); }
+ if(name==="chest"){ [392,523,659,784,1047,1319].forEach((f,i)=>beep(f,0.14,"sine",0.06,i*0.09)); }
+ if(name==="potion"){ beep(440,0.1,"sine",0.05); beep(587,0.14,"sine",0.05,0.09); }
+}
+function stepMusic(){
+ if(!musicOn||!audioCtx) return;
+ const f=MELODY[noteIdx%MELODY.length];
+ if(f) beep(f,0.22,"triangle",0.035);
+ if(noteIdx%2===0){ const b=BASS[(noteIdx/2)%BASS.length]; if(b) beep(b,0.4,"sine",0.045); }
+ noteIdx++;
+}
+document.getElementById("musicBtn").addEventListener("click",function(){
+ ensureAudio(); musicOn=!musicOn;
+ this.textContent=musicOn?"🎵 音樂：開":"🎵 音樂：關"; this.setAttribute("aria-pressed",musicOn);
+ if(musicOn){ stepMusic(); musicTimer=setInterval(stepMusic,240); } else { clearInterval(musicTimer); }
+});
+
+/* ================= 工具 ================= */
+function $(id){return document.getElementById(id);}
+function shuffle(a){ const arr=a.slice(); for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=arr[i];arr[i]=arr[j];arr[j]=t; } return arr; }
+function showView(id){ document.querySelectorAll(".view").forEach(v=>v.classList.remove("active")); $(id).classList.add("active"); window.scrollTo({top:0,behavior:"smooth"}); }
+function showModal(o){
+ $("modalIcon").textContent=o.icon||"🏆"; $("modalStars").textContent=o.stars||"";
+ $("modalTitle").textContent=o.title; $("modalText").innerHTML=o.text;
+ const p=$("modalPrimary"), s=$("modalSecondary");
+ p.textContent=o.primary||"繼續"; s.textContent=o.secondary||"回主畫面";
+ p.onclick=function(){ $("modal").classList.remove("show"); if(o.onPrimary)o.onPrimary(); };
+ s.onclick=function(){ $("modal").classList.remove("show"); if(o.onSecondary)o.onSecondary(); else showView("view-home"); };
+ $("modal").classList.add("show");
+}
+function gainXp(n){
+ S.xp+=n;
+ while(S.xp>=xpNeed()){ S.xp-=xpNeed(); S.level++; S.maxHp+=20; S.hp=S.maxHp;
+   setTimeout(()=>{ sfx("win"); showModal({icon:"⬆️",title:"升級！Lv."+S.level,text:"最大 HP 提升到 "+S.maxHp+"，而且血量全滿了。繼續加油，勇者！",primary:"太棒了"}); },350);
+ }
+ updateHUD();
+}
+function updateHUD(){
+ $("hudLevel").textContent="Lv."+S.level;
+ $("hudHpText").textContent="HP "+Math.max(0,S.hp)+"/"+S.maxHp;
+ $("hudHp").style.width=Math.max(0,S.hp/S.maxHp*100)+"%";
+ $("hudXpText").textContent=S.xp+" / "+xpNeed()+" XP";
+ $("hudXp").style.width=(S.xp/xpNeed()*100)+"%";
+ $("hudGold").textContent=S.gold; $("hudPotion").textContent=S.potions;
+ $("hudWeapon").textContent=weaponOf(S.weapon).name.split(" ")[0]+" (ATK "+weaponOf(S.weapon).atk+")";
+}
+
+/* ================= 今日單字卡（依日期決定，每天不同） ================= */
+function dateSeed(){ const d=new Date(); return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(); }
+function seededRand(seed){ let t=seed+0x6D2B79F5; return function(){ t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+function renderDaily(){
+ const d=new Date();
+ $("todayLabel").textContent=d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月 "+d.getDate()+" 日";
+ const rnd=seededRand(dateSeed());
+ const idx=WORDS.map((_,i)=>i);
+ for(let i=idx.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=idx[i];idx[i]=idx[j];idx[j]=t; }
+ const picks=idx.slice(0,5).map(i=>WORDS[i]);
+ const grid=$("dailyGrid"); grid.innerHTML="";
+ let learned=0;
+ picks.forEach(function(w){
+   const key=w.es; if(S.dailyLearned[key]) learned++;
+   const item=document.createElement("div"); item.className="daily-item";
+   const btn=document.createElement("button"); btn.className="flip"; btn.setAttribute("aria-label","單字卡 "+w.es+"，點擊翻面");
+   btn.innerHTML='<div class="flip-inner"><div class="face front"><span class="lvl">'+w.lv+'</span><div class="word">'+w.es+'</div><div class="pos">'+w.pos+'</div><div style="margin-top:10px;font-size:.8rem;color:var(--muted)">👆 點我翻面看中文＋例句</div>'+(S.dailyLearned[key]?'<div class="learned-badge">✅ 已學會 +5 XP</div>':'')+'</div>'+
+   '<div class="face back"><div class="zh">'+w.zh+'</div><div class="ex">«'+w.ex+'»</div><div class="exzh">'+w.exzh+'</div>'+(S.dailyLearned[key]?'<div style="margin-top:10px;font-weight:900;color:#7fe3dc">✅ 已學會</div>':'<div style="margin-top:10px;font-weight:900;color:#ffd9a8">唸完例句後，按下方按鈕領 XP ↓</div>')+'</div></div>';
+   btn.addEventListener("click",function(){ btn.classList.toggle("flipped"); ensureAudio(); if(audioCtx) beep(700,0.06,"sine",0.03); });
+   item.appendChild(btn);
+   const learn=document.createElement("button"); learn.className="btn "+(S.dailyLearned[key]?"btn-ghost":"btn-teal"); learn.style.cssText="padding:8px 10px;font-size:.88rem;width:100%";
+   if(S.dailyLearned[key]){ learn.textContent="✅ 已學會"; learn.disabled=true; }
+   else { learn.textContent="✔ 我學會了 +5 XP"; learn.addEventListener("click",function(){ S.dailyLearned[key]=true; sfx("good"); gainXp(5); renderDaily(); }); }
+   item.appendChild(learn);
+   grid.appendChild(item);
+ });
+ $("dailyCount").textContent=learned+" / 5";
+}
+
+/* ================= 劇本列表 ================= */
+function renderScenarios(){
+ const g=$("scenGrid"); g.innerHTML="";
+ SCENARIOS.forEach(function(sc,si){
+   const cleared=S.cleared[sc.id]||0;
+   const card=document.createElement("div"); card.className="scen";
+   let dots="";
+   sc.stages.forEach(function(st,i){ dots+='<span class="dot'+(i<cleared?" done":"")+(st.boss?" boss":"")+'">'+(st.boss?"👑":(i+1))+"</span>"; });
+   const nextStage=cleared<sc.stages.length?cleared:null;
+   card.innerHTML='<div class="scen-banner" style="background:'+sc.color+'"><span style="font-size:3rem">'+sc.emoji+'</span><span style="position:absolute;top:10px;right:12px" class="tag">'+sc.lv+'</span></div>'+
+   '<div class="scen-body"><h3>'+sc.title+'</h3><div style="font-weight:800;color:var(--orange-d)">'+sc.es+'</div><p>'+sc.desc+'</p>'+
+   '<div class="dots">'+dots+'<span>'+(cleared>=sc.stages.length?"🎉 已全通關":("進度 "+cleared+" / "+sc.stages.length))+"</span></div>"+
+   (nextStage!==null
+     ? '<button class="btn '+(sc.stages[nextStage].boss?"btn-primary":"btn-teal")+' enter-btn">'+(sc.stages[nextStage].boss?"👑 挑戰 Boss：":"▶ 進入第 "+(nextStage+1)+" 關：")+sc.stages[nextStage].name+"</button>"
+     : '<button class="btn btn-gold replay-btn">🔁 重玩 Boss 練功賺金幣</button>')+
+   "</div>";
+   const eb=card.querySelector(".enter-btn");
+   if(eb) eb.addEventListener("click",function(){ startBattle(si,nextStage); });
+   const rb=card.querySelector(".replay-btn");
+   if(rb) rb.addEventListener("click",function(){ startBattle(si,sc.stages.length-1); });
+   g.appendChild(card);
+ });
+}
+
+/* ================= 武器庫 ================= */
+function renderWeapons(){
+ const g=$("weaponGrid"); g.innerHTML="";
+ WEAPONS.forEach(function(w){
+   const owned=S.owned.includes(w.id), equipped=S.weapon===w.id;
+   const div=document.createElement("div"); div.className="weapon"+(owned?"":" locked");
+   div.innerHTML='<div class="wic">'+w.icon+'</div><div><b>'+(owned?w.name:"？？？")+'</b><small>'+(owned?("攻擊力 ATK "+w.atk+" · "+w.how):("尚未獲得 · "+w.how))+'</small><br><span class="rarity r-'+(w.rarity==="común"?"com":w.rarity==="raro"?"rare":"epic")+'">'+w.rlabel+"</span></div>"+
+   (owned? '<button class="btn '+(equipped?"btn-ghost":"btn-primary")+' equip" '+(equipped?"disabled":"")+">"+(equipped?"使用中":"裝備")+"</button>":"");
+   const b=div.querySelector(".equip");
+   if(b) b.addEventListener("click",function(){ S.weapon=w.id; sfx("good"); updateHUD(); renderWeapons(); });
+   g.appendChild(div);
+ });
+ $("escuelaTimes").textContent=S.escuelaTimes;
+ $("escuelaBest").textContent=S.escuelaBest===null?"—":(S.escuelaBest+" / 5 題");
+}
+
+/* ================= 戰鬥 ================= */
+function startBattle(si,stageIdx){
+ if(S.hp<=0){ showModal({icon:"😵",title:"你累倒了！",text:"先休息回血再來挑戰吧。",primary:"去休息",onPrimary:function(){ rest(true); }}); return; }
+ const sc=SCENARIOS[si], st=sc.stages[stageIdx];
+ S.battle={si:si,stageIdx:stageIdx,enemyHp:st.hp,enemyMax:st.hp,combo:0,qs:shuffle(QUESTIONS[sc.pool]),qi:0,over:false,replay:stageIdx<(S.cleared[sc.id]||0)};
+ $("stageBadge").textContent=sc.title+" · 第 "+(stageIdx+1)+" 關"+(st.boss?"（BOSS）":"")+" · "+st.es;
+ $("enemyName").textContent=st.name;
+ $("enemySprite").innerHTML= st.art==="slime"? slimeSVG(st.color||"#7ed957", st.boss?"angry":"") : MONSTER_ART[st.art]();
+ $("battleLog").innerHTML="<div>⚔️ "+st.name+" 出現了！HP "+st.hp+"。答對題目就能攻擊牠。</div>";
+ showView("view-battle"); updateBattleBars(); nextQuestion();
+}
+function updateBattleBars(){
+ const b=S.battle; if(!b) return; const st=SCENARIOS[b.si].stages[b.stageIdx];
+ $("enemyHpBar").style.width=Math.max(0,b.enemyHp/b.enemyMax*100)+"%";
+ $("enemyHpText").textContent="HP "+Math.max(0,b.enemyHp)+"/"+b.enemyMax;
+ $("playerHpBar").style.width=Math.max(0,S.hp/S.maxHp*100)+"%";
+ $("playerHpText").textContent="HP "+Math.max(0,S.hp)+"/"+S.maxHp;
+ $("comboText").textContent=b.combo; $("potionCount").textContent=S.potions;
+ $("potionBtn").disabled=S.potions<=0||S.hp>=S.maxHp;
+}
+function logBattle(t){ const el=$("battleLog"); const d=document.createElement("div"); d.innerHTML=t; el.appendChild(d); el.scrollTop=el.scrollHeight; }
+function floatDmg(txt,color){
+ const a=$("arena"); const s=document.createElement("span"); s.className="dmg-float"; s.textContent=txt; s.style.color=color||"#ef476f";
+ s.style.right=(8+Math.random()*14)+"%"; s.style.top="110px"; a.appendChild(s); setTimeout(()=>s.remove(),950);
+}
+function nextQuestion(){
+ const b=S.battle; if(!b||b.over) return;
+ if(b.qi>=b.qs.length){ b.qs=shuffle(QUESTIONS[SCENARIOS[b.si].pool]); b.qi=0; }
+ const q=b.qs[b.qi];
+ $("qType").textContent=q.type; $("qLevel").textContent=q.lv;
+ $("qHint").textContent="答對攻擊 · 答錯會被反擊";
+ $("qText").innerHTML=q.q.replace(/___/g,'<span class="blank">＿＿＿</span>');
+ $("qFeedback").className="feedback"; $("qFeedback").textContent="";
+ $("nextQBtn").style.display="none";
+ const order=shuffle(q.opts.map(function(t,i){return {t:t,ok:i===q.ans};}));
+ const box=$("qOpts"); box.innerHTML="";
+ order.forEach(function(o){
+   const btn=document.createElement("button"); btn.className="opt"; btn.textContent=o.t;
+   btn.addEventListener("click",function(){ answerBattle(btn,o.ok,q); });
+   box.appendChild(btn);
+ });
+ updateBattleBars();
+}
+function answerBattle(btn,ok,q){
+ const b=S.battle; if(!b||b.over) return;
+ document.querySelectorAll("#qOpts .opt").forEach(x=>x.disabled=true);
+ const fb=$("qFeedback");
+ if(ok){
+   b.combo++;
+   const w=weaponOf(S.weapon);
+   const dmg=w.atk+Math.floor(Math.random()*7)+Math.min(15,(b.combo-1)*3);
+   b.enemyHp-=dmg; sfx("hit");
+   $("heroSprite").classList.add("attack"); $("enemySprite").classList.add("hit");
+   setTimeout(()=>{ $("heroSprite").classList.remove("attack"); $("enemySprite").classList.remove("hit"); },380);
+   floatDmg("-"+dmg);
+   fb.className="feedback show ok"; fb.innerHTML="✅ <b>答對了！</b>造成 <b>"+dmg+"</b> 點傷害（武器 ATK "+w.atk+"＋Combo 加成）。<br>📖 "+q.explain;
+   logBattle("✅ 答對！對敵人造成 "+dmg+" 傷害。Combo ×"+b.combo);
+ } else {
+   b.combo=0;
+   const st=SCENARIOS[b.si].stages[b.stageIdx];
+   const dmg=(st.boss?13:8)+Math.floor(Math.random()*6);
+   S.hp-=dmg; sfx("hurt");
+   btn.classList.add("wrong");
+   document.querySelectorAll("#qOpts .opt").forEach(x=>{ if(x.textContent===q.opts[q.ans]) x.classList.add("correct"); });
+   $("enemySprite").classList.add("attack"); $("heroSprite").classList.add("hit");
+   setTimeout(()=>{ $("enemySprite").classList.remove("attack"); $("heroSprite").classList.remove("hit"); },380);
+   floatDmg("受傷 -"+dmg,"#7c3aed");
+   fb.className="feedback show no"; fb.innerHTML="❌ <b>答錯了</b>，怪獸反擊，你受到 <b>"+dmg+"</b> 點傷害。正確答案是「<b>"+q.opts[q.ans]+"</b>」。<br>📖 "+q.explain;
+   logBattle("❌ 答錯，受到 "+dmg+" 傷害。");
+ }
+ updateHUD(); updateBattleBars();
+ if(b.enemyHp<=0){ b.over=true; setTimeout(winBattle,650); return; }
+ if(S.hp<=0){ b.over=true; setTimeout(loseBattle,650); return; }
+ $("nextQBtn").style.display="inline-block";
+ b.qi++;
+}
+$("nextQBtn").addEventListener("click",nextQuestion);
+$("potionBtn").addEventListener("click",function(){
+ if(S.potions<=0||S.hp>=S.maxHp) return;
+ S.potions--; S.hp=Math.min(S.maxHp,S.hp+30); sfx("potion");
+ logBattle("🧪 喝下藥水，回復 30 HP！"); updateHUD(); updateBattleBars();
+});
+$("fleeBtn").addEventListener("click",function(){ S.battle=null; renderScenarios(); showView("view-home"); });
+function winBattle(){
+ const b=S.battle; const sc=SCENARIOS[b.si], st=sc.stages[b.stageIdx];
+ const isNew=b.stageIdx>=(S.cleared[sc.id]||0);
+ if(isNew) S.cleared[sc.id]=(S.cleared[sc.id]||0)+1;
+ S.gold+=st.gold; sfx("win"); gainXp(st.xp); updateHUD();
+ const allDone=SCENARIOS.every(s=>(S.cleared[s.id]||0)>=s.stages.length);
+ showModal({
+   icon: st.boss?"👑":"🏆", stars: st.boss?"★ ★ ★":(S.hp/S.maxHp>0.6?"★ ★ ★":S.hp/S.maxHp>0.3?"★ ★ ☆":"★ ☆ ☆"),
+   title:(st.boss?"Boss 擊破！":"過關！")+st.name,
+   text:"獲得 <b>+"+st.xp+" XP</b> 與 <b>🪙 "+st.gold+" 金幣</b>。"+(isNew&&!st.boss?"下一關解鎖了！":st.boss?(allDone?"🎉 三個劇本全部通關，你就是真正的 B1 勇者！可以重玩 Boss 練功，或去 Escuela 收集全武器。":"這個劇本通關了！去挑戰下一個劇本吧。"):"（重玩獎勵照常發放）"),
+   primary:"回地圖選關", onPrimary:function(){ S.battle=null; renderScenarios(); showView("view-home"); },
+   secondary:"留在原地", onSecondary:function(){ S.battle=null; renderScenarios(); showView("view-home"); }
+ });
+ renderScenarios();
+}
+function loseBattle(){
+ S.hp=0; updateHUD(); sfx("bad");
+ showModal({icon:"😵",title:"被打敗了…",text:"小橘子勇者累倒了。休息一下回滿血，再複習剛才答錯的題目，重新挑戰吧！",primary:"休息回血（扣 10 金幣）",onPrimary:function(){ rest(true); renderScenarios(); showView("view-home"); },secondary:"回主畫面",onSecondary:function(){ renderScenarios(); showView("view-home"); }});
+}
+function rest(){
+ if(S.gold>=10)S.gold-=10;
+ S.hp=S.maxHp; sfx("potion"); updateHUD();
+}
+$("restBtn").addEventListener("click",function(){
+ if(S.hp>=S.maxHp){ showModal({icon:"💪",title:"血量是滿的！",text:"不用休息，直接去闖關吧。",primary:"好"}); return; }
+ if(S.gold<10){ showModal({icon:"🪙",title:"金幣不足",text:"休息需要 10 金幣，你只有 "+S.gold+"。先去重玩已通關的關卡賺金幣吧。",primary:"知道了"}); return; }
+ S.gold-=10; S.hp=S.maxHp; sfx("potion"); updateHUD();
+ showModal({icon:"🏕️",title:"休息完畢",text:"HP 全部回復了（-10 金幣）。",primary:"出發！"});
+});
+$("buyPotionBtn").addEventListener("click",function(){
+ if(S.gold<15){ showModal({icon:"🪙",title:"金幣不足",text:"一瓶藥水 15 金幣，你只有 "+S.gold+"。",primary:"知道了"}); return; }
+ S.gold-=15; S.potions++; sfx("potion"); updateHUD();
+ showModal({icon:"🧪",title:"買到藥水了",text:"藥水 ×"+S.potions+"。戰鬥中可以 +30 HP。",primary:"好"});
+});
+
+/* ================= Escuela 測驗 ================= */
+$("startEscuelaBtn").addEventListener("click",startEscuela);
+$("escuelaBackBtn").addEventListener("click",function(){ S.escuela=null; renderWeapons(); showView("view-home"); });
+function startEscuela(){
+ ensureAudio();
+ S.escuela={qs:shuffle(ESCUELA_Q).slice(0,5),i:0,score:0,results:[]};
+ S.escuelaTimes++; showView("view-escuela"); renderEscuelaQ(); renderWeapons();
+}
+function renderEscuelaQ(){
+ const e=S.escuela; const q=e.qs[e.i];
+ $("escuelaCount").textContent="第 "+(e.i+1)+" / "+e.qs.length+" 題 · 目前答對 "+e.score+" 題";
+ const prog=$("escuelaProgress"); prog.innerHTML="";
+ e.qs.forEach(function(_,i){ const s=document.createElement("i"); if(i<e.results.length)s.className=e.results[i]?"done":"bad"; prog.appendChild(s); });
+ $("escuelaQ").innerHTML=q.q.replace(/___/g,'<span class="blank">＿＿＿</span>');
+ $("escuelaFeedback").className="feedback"; $("escuelaNextBtn").style.display="none";
+ const order=shuffle(q.opts.map(function(t,i){return {t:t,ok:i===q.ans};}));
+ const box=$("escuelaOpts"); box.innerHTML="";
+ order.forEach(function(o){
+   const btn=document.createElement("button"); btn.className="opt"; btn.textContent=o.t;
+   btn.addEventListener("click",function(){ answerEscuela(btn,o.ok,q); });
+   box.appendChild(btn);
+ });
+}
+function answerEscuela(btn,ok,q){
+ const e=S.escuela; if(!e) return;
+ document.querySelectorAll("#escuelaOpts .opt").forEach(x=>x.disabled=true);
+ e.results.push(ok); if(ok){ e.score++; sfx("good"); } else { sfx("bad"); btn.classList.add("wrong"); document.querySelectorAll("#escuelaOpts .opt").forEach(x=>{ if(x.textContent===q.opts[q.ans])x.classList.add("correct"); }); }
+ const fb=$("escuelaFeedback");
+ fb.className="feedback show "+(ok?"ok":"no");
+ fb.innerHTML=(ok?"✅ <b>答對了！</b>":"❌ 答錯了，正確答案是「<b>"+q.opts[q.ans]+"</b>」。")+"<br>📖 "+q.explain;
+ const prog=$("escuelaProgress"); prog.innerHTML="";
+ e.qs.forEach(function(_,i){ const s=document.createElement("i"); if(i<e.results.length)s.className=e.results[i]?"done":"bad"; prog.appendChild(s); });
+ $("escuelaNextBtn").textContent=e.i>=e.qs.length-1?"看結果 🎁":"下一題 →";
+ $("escuelaNextBtn").style.display="inline-block";
+}
+$("escuelaNextBtn").addEventListener("click",function(){
+ const e=S.escuela; if(!e) return;
+ if(e.i>=e.qs.length-1){ finishEscuela(); } else { e.i++; renderEscuelaQ(); }
+});
+function finishEscuela(){
+ const e=S.escuela; const score=e.score;
+ if(S.escuelaBest===null||score>S.escuelaBest) S.escuelaBest=score;
+ S.escuela=null; renderWeapons();
+ if(score>=3){
+   const remaining=CHEST_POOL.filter(id=>!S.owned.includes(id));
+   if(remaining.length===0){
+     S.gold+=40; gainXp(20); updateHUD();
+     showModal({icon:"🎁",title:"Escuela "+score+" / 5 題！",text:"武器已經全部收集完畢！寶箱改送你 <b>🪙 40 金幣</b> 與 <b>+20 XP</b>。",primary:"太厲害了",onPrimary:function(){ showView("view-home"); }});
+     return;
+   }
+   let pool=remaining;
+   if(score===5&&remaining.includes("crown")) pool=["crown"].concat(remaining.filter(x=>x!=="crown"));
+   const wid=pool[Math.floor(Math.random()*(score===5&&remaining.includes("crown")?Math.min(2,pool.length):pool.length))];
+   const w=weaponOf(wid); S.owned.push(wid); sfx("chest"); gainXp(15);
+   if(score===5){ S.potions++; }
+   updateHUD(); renderWeapons();
+   showModal({icon:w.icon,stars:"★ ★ ★",title:"寶箱開啟！得到新武器",text:"Escuela 成績 <b>"+score+" / 5</b>。<br>獲得 <b>"+w.name+"</b>（ATK "+w.atk+"）！"+(score===5?"<br>🎉 全對加碼：藥水 +1！":"")+"<br>記得去武器庫把它裝備起來。",primary:"去裝備武器",onPrimary:function(){ renderWeapons(); showView("view-home"); setTimeout(()=>{ document.getElementById("weaponGrid").scrollIntoView({behavior:"smooth"}); },80); }});
+ } else {
+   gainXp(5);
+   showModal({icon:"📚",title:"Escuela "+score+" / 5 題",text:"差一點點！答對 <b>3 題</b>以上才能開寶箱。先去翻翻今日單字卡複習學校單字，再回來挑戰一次吧。（安慰獎 +5 XP）",primary:"再試一次",onPrimary:function(){ startEscuela(); },secondary:"回主畫面",onSecondary:function(){ showView("view-home"); }});
+ }
+}
+
+/* ================= 初始化 ================= */
+updateHUD(); renderDaily(); renderScenarios(); renderWeapons();
+</script>
+</body>
+</html>
